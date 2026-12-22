@@ -9,7 +9,7 @@ id. Every request shape here is the documented REST form so a MockTransport test
 from __future__ import annotations
 
 import os
-from datetime import UTC, datetime, timedelta
+from datetime import UTC, date, datetime, timedelta
 from typing import Any
 
 import httpx
@@ -21,7 +21,7 @@ NAME = "google"
 GSC = "https://searchconsole.googleapis.com/webmasters/v3"
 GA4 = "https://analyticsdata.googleapis.com/v1beta"
 CAL = "https://www.googleapis.com/calendar/v3"
-ADS = "https://googleads.googleapis.com/v18"
+ADS = "https://googleads.googleapis.com/v26"
 
 
 def describe() -> dict[str, Any]:
@@ -187,10 +187,16 @@ def _search(store: ConnectionStore, conn: Connection, cid: str, query: str, clie
     return [row for batch in (body if isinstance(body, list) else [body]) for row in batch.get("results", [])]
 
 
+def _window(days: int) -> str:
+    """The last `days` full days. GAQL's DURING only knows 7, 14 and 30, so spell the dates out."""
+    end = date.today() - timedelta(days=1)
+    return f"segments.date BETWEEN '{end - timedelta(days=days - 1)}' AND '{end}'"
+
+
 def ads_campaigns(store: ConnectionStore, customer_id: str | None = None, days: int = 28, client: httpx.Client | None = None) -> list[dict[str, Any]]:
     conn, cid = _customer(store, customer_id)
     q = (f"SELECT campaign.id, campaign.name, campaign.status, campaign_budget.amount_micros, metrics.cost_micros, "
-         f"metrics.conversions, metrics.clicks, metrics.impressions FROM campaign WHERE segments.date DURING LAST_{days}_DAYS "
+         f"metrics.conversions, metrics.clicks, metrics.impressions FROM campaign WHERE {_window(days)} "
          "AND campaign.status != 'REMOVED'")
     out: dict[str, dict[str, Any]] = {}
     for row in _search(store, conn, cid, q, client, "campaigns"):
@@ -213,7 +219,7 @@ def ads_keywords(store: ConnectionStore, customer_id: str | None = None, days: i
     conn, cid = _customer(store, customer_id)
     q = ("SELECT campaign.id, campaign.name, ad_group.id, ad_group.name, ad_group_criterion.criterion_id, ad_group_criterion.keyword.text, "
          "ad_group_criterion.keyword.match_type, ad_group_criterion.status, ad_group_criterion.quality_info.quality_score, "
-         f"metrics.cost_micros, metrics.clicks, metrics.impressions, metrics.conversions FROM keyword_view WHERE segments.date DURING LAST_{days}_DAYS "
+         f"metrics.cost_micros, metrics.clicks, metrics.impressions, metrics.conversions FROM keyword_view WHERE {_window(days)} "
          "AND ad_group_criterion.status != 'REMOVED'")
     out: dict[str, dict[str, Any]] = {}
     for row in _search(store, conn, cid, q, client, "keywords"):
@@ -240,7 +246,7 @@ def ads_search_terms(store: ConnectionStore, customer_id: str | None = None, day
     conn, cid = _customer(store, customer_id)
     q = ("SELECT campaign.id, campaign.name, ad_group.id, ad_group.name, search_term_view.search_term, search_term_view.status, "
          "segments.search_term_match_type, metrics.cost_micros, metrics.clicks, metrics.impressions, metrics.conversions "
-         f"FROM search_term_view WHERE segments.date DURING LAST_{days}_DAYS")
+         f"FROM search_term_view WHERE {_window(days)}")
     out: dict[tuple[str, str, str], dict[str, Any]] = {}
     for row in _search(store, conn, cid, q, client, "search terms"):
         v, m, seg = row.get("searchTermView", {}), row.get("metrics", {}), row.get("segments", {})

@@ -131,11 +131,11 @@ def test_google_search_console_ga4_calendar_and_ads(workspace, monkeypatch):
             {"keys": ["balayage", "https://s.example/colour"], "clicks": 40, "impressions": 500, "ctr": 0.08, "position": 3.0}]}),
         ("POST", "/v1beta/properties/"): (200, {"rows": [{"dimensionValues": [{"value": "Paid Social"}], "metricValues": [{"value": "120"}, {"value": "4"}, {"value": "0"}]}]}),
         ("POST", "/calendar/v3/calendars/primary/events"): (200, {"id": "ev1", "htmlLink": "https://cal.example/ev1", "hangoutLink": "https://meet.example/x"}),
-        ("POST", "/v18/customers/1234567890/googleAds:searchStream"): (200, [{"results": [
+        ("POST", "/v26/customers/1234567890/googleAds:searchStream"): (200, [{"results": [
             {"campaign": {"id": "11", "name": "Brand", "status": "ENABLED"}, "campaignBudget": {"amountMicros": "20000000"}, "metrics": {"costMicros": "150000000", "conversions": 0, "clicks": 300, "impressions": 9000}},
             {"campaign": {"id": "12", "name": "Balayage", "status": "ENABLED"}, "campaignBudget": {"amountMicros": "10000000"}, "metrics": {"costMicros": "90000000", "conversions": 6, "clicks": 200, "impressions": 4000}}]}]),
-        ("POST", "/v18/customers/1234567890/campaigns:mutate"): (200, {"results": [{"resourceName": "customers/1234567890/campaigns/11"}]}),
-        ("POST", "/v18/customers/1234567890/campaignBudgets:mutate"): (200, {"results": [{"resourceName": "customers/1234567890/campaignBudgets/5"}]}),
+        ("POST", "/v26/customers/1234567890/campaigns:mutate"): (200, {"results": [{"resourceName": "customers/1234567890/campaigns/11"}]}),
+        ("POST", "/v26/customers/1234567890/campaignBudgets:mutate"): (200, {"results": [{"resourceName": "customers/1234567890/campaignBudgets/5"}]}),
     }))
     gsc = google.search_console(cs, "https://s.example/", client=client)
     assert gsc["clicks"] == 42 and gsc["impressions"] == 1400
@@ -196,7 +196,7 @@ def test_google_ads_keyword_search_term_and_negative_reads(workspace, monkeypatc
     cs = ConnectionStore(workspace)
     _google_conn(cs, ["https://www.googleapis.com/auth/adwords"])
     monkeypatch.setenv("GOOGLE_ADS_DEVELOPER_TOKEN", "dev")
-    client = httpx.Client(transport=_mock({("POST", "/v18/customers/1234567890/googleAds:searchStream"): (200, _gaql_router)}))
+    client = httpx.Client(transport=_mock({("POST", "/v26/customers/1234567890/googleAds:searchStream"): (200, _gaql_router)}))
     kws = google.ads_keywords(cs, client=client)
     assert {k["text"]: (k["match_type"], k["quality_score"], k["cost"], k["impressions"]) for k in kws} == {
         "hair salon": ("broad", 3, 120.0, 8000), "balayage adelaide": ("exact", 8, 90.0, 4000), "ombre hair": ("phrase", None, 0.0, 0)}

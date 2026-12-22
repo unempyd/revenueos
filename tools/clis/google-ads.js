@@ -3,7 +3,7 @@
 const TOKEN = process.env.GOOGLE_ADS_TOKEN
 const DEV_TOKEN = process.env.GOOGLE_ADS_DEVELOPER_TOKEN
 const CUSTOMER_ID = process.env.GOOGLE_ADS_CUSTOMER_ID
-const BASE_URL = 'https://googleads.googleapis.com/v14'
+const BASE_URL = 'https://googleads.googleapis.com/v26'
 
 if (!TOKEN || !DEV_TOKEN || !CUSTOMER_ID) {
   console.error(JSON.stringify({ error: 'GOOGLE_ADS_TOKEN, GOOGLE_ADS_DEVELOPER_TOKEN, and GOOGLE_ADS_CUSTOMER_ID environment variables required' }))
@@ -60,11 +60,10 @@ const [cmd, sub, ...rest] = args._
 
 function daysToDateRange(days) {
   const d = parseInt(days) || 30
-  if (d === 7) return 'LAST_7_DAYS'
-  if (d === 14) return 'LAST_14_DAYS'
-  if (d === 30) return 'LAST_30_DAYS'
-  if (d === 90) return 'LAST_90_DAYS'
-  return `LAST_${d}_DAYS`
+  if ([7, 14, 30].includes(d)) return `DURING LAST_${d}_DAYS`
+  // DURING has no other day counts, so use explicit dates ending yesterday
+  const iso = (offset) => new Date(Date.now() - offset * 86400000).toISOString().slice(0, 10)
+  return `BETWEEN '${iso(d)}' AND '${iso(1)}'`
 }
 
 async function main() {
@@ -86,7 +85,7 @@ async function main() {
           break
         case 'performance': {
           const dateRange = daysToDateRange(args.days)
-          result = await gaql(`SELECT campaign.name, metrics.impressions, metrics.clicks, metrics.cost_micros, metrics.conversions FROM campaign WHERE segments.date DURING ${dateRange}`)
+          result = await gaql(`SELECT campaign.name, metrics.impressions, metrics.clicks, metrics.cost_micros, metrics.conversions FROM campaign WHERE segments.date ${dateRange}`)
           break
         }
         case 'pause': {
@@ -125,7 +124,7 @@ async function main() {
         case 'performance': {
           const dateRange = daysToDateRange(args.days)
           const limit = args.limit ? ` LIMIT ${args.limit}` : ''
-          result = await gaql(`SELECT ad_group.name, metrics.impressions, metrics.clicks, metrics.conversions FROM ad_group WHERE segments.date DURING ${dateRange}${limit}`)
+          result = await gaql(`SELECT ad_group.name, metrics.impressions, metrics.clicks, metrics.conversions FROM ad_group WHERE segments.date ${dateRange}${limit}`)
           break
         }
         default:
@@ -138,7 +137,7 @@ async function main() {
         case 'performance': {
           const dateRange = daysToDateRange(args.days)
           const limit = args.limit || '50'
-          result = await gaql(`SELECT ad_group_criterion.keyword.text, metrics.impressions, metrics.clicks, metrics.average_cpc FROM keyword_view WHERE segments.date DURING ${dateRange} ORDER BY metrics.clicks DESC LIMIT ${limit}`)
+          result = await gaql(`SELECT ad_group_criterion.keyword.text, metrics.impressions, metrics.clicks, metrics.average_cpc FROM keyword_view WHERE segments.date ${dateRange} ORDER BY metrics.clicks DESC LIMIT ${limit}`)
           break
         }
         default:
